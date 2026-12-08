@@ -27,12 +27,12 @@ function windowsMediaPlayerScript(file) {
     '$m = New-Object System.Windows.Media.MediaPlayer;',
     `$m.Open([uri]'${safe}');`,
     '$m.Play();',
-    'Start-Sleep -Milliseconds 1000;',
-    'try {',
-    '  $d = $m.NaturalDuration;',
-    '  if ($d.HasTimeSpan) { Start-Sleep -Milliseconds ([int]$d.TimeSpan.TotalMilliseconds) }',
-    '  else { Start-Sleep -Seconds 33 }',
-    '} catch { Start-Sleep -Seconds 33 }',
+    // espera o metadado carregar antes de perguntar a duração
+    '$deadline = (Get-Date).AddSeconds(5);',
+    'while (-not $m.NaturalDuration.HasTimeSpan -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }',
+    'if ($m.NaturalDuration.HasTimeSpan -and $m.NaturalDuration.TimeSpan.TotalSeconds -gt 0) {',
+    '  Start-Sleep -Milliseconds ([int]$m.NaturalDuration.TimeSpan.TotalMilliseconds)',
+    '} else { Start-Sleep -Seconds 33 }',
     '$m.Close();',
   ].join(' ');
 }
