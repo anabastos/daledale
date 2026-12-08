@@ -4,6 +4,11 @@
   <img src="https://raw.githubusercontent.com/anabastos/daledale/master/daledale.jpg" alt="dale dale dale dale" height="300" />
 </p>
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/daledale"><img src="https://img.shields.io/npm/v/daledale.svg" alt="npm version" /></a>
+  <a href="https://github.com/anabastos/daledale/actions"><img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen" alt="node" /></a>
+</p>
+
 > Dale dale dale dale PQP!
 
 CLI minúscula que toca o áudio do "dale dale" — e nada mais. **Zero dependências.**
@@ -11,11 +16,8 @@ CLI minúscula que toca o áudio do "dale dale" — e nada mais. **Zero dependê
 ## Instalando
 
 ```bash
-# global
-npm install -g daledale
-
-# ou sem instalar
-npx daledale
+npx daledale              # sem instalar nada
+npm install -g daledale   # ou global
 ```
 
 ## Rodando
@@ -23,6 +25,15 @@ npx daledale
 ```bash
 daledale
 # VAMO DALE!
+```
+
+Flags:
+
+```bash
+daledale --list      # quais players serão tentados nesta máquina
+daledale --silent    # não toca (CI)
+daledale --version
+daledale --help
 ```
 
 Como biblioteca:
@@ -43,19 +54,22 @@ await daledale();
 
 ## Compatibilidade
 
-- **Linux** — `paplay` → `pw-play` → `ffplay` → `mpv` (o primeiro que existir)
-- **macOS** — `afplay`
-- **Windows** — `wscript` + Windows Media Player (`forWindows.vbs`)
+Cada plataforma tem vários caminhos: o primeiro player que existir e conseguir tocar ganha.
+Se um falhar, o próximo é tentado — e player travado é morto por timeout (120s), pra nunca travar o terminal.
 
-Se nenhum player existir no Linux:
+- **Linux** — `paplay` → `pw-play` → `ffplay` → `mpv` → `cvlc` → `mplayer` → `mpg123` → `gst-play-1.0`
+- **macOS** — `afplay` (sempre presente)
+- **Windows** — PowerShell + WPF `MediaPlayer` (funciona sem o Windows Media Player) → `pwsh` → `wscript` + VBS/COM → `cmd /c start` (player padrão)
+- **Outros** (FreeBSD, Alpine, WSL sem PulseAudio) — `ffplay` → `mpv` → `afplay`
 
-```bash
-sudo apt install pulseaudio-utils   # paplay
-# ou
-sudo apt install ffmpeg             # ffplay
-```
+Nenhum player no Linux? `sudo apt install pulseaudio-utils` (paplay) ou `sudo apt install ffmpeg` (ffplay).
 
-`DALEDALE_SILENT=1` desliga o áudio (útil em CI) mantendo o exit code 0.
+### Variáveis
+
+| Variável | Efeito |
+| --- | --- |
+| `DALEDALE_SILENT=1` | não toca, sai com código 0 (CI) |
+| `DALEDALE_PLAYER="cvlc"` | força um player próprio (`DALEDALE_PLAYER="mpv --no-video"`) |
 
 ## API
 
@@ -63,12 +77,14 @@ sudo apt install ffmpeg             # ffplay
   - `platform` — força a plataforma (default: `process.platform`)
   - `runner` — troca o `spawn` (testes)
   - `silent` — não toca nada
+  - `timeout` — ms por tentativa (default: 120000, `0` desliga)
 - `daledale.commandsFor(platform, base?)` — lista os players candidatos
+- `daledale.version` — versão do pacote
 
 ## Testando
 
 ```bash
-npm test   # node --test
+npm test   # node --test (18 casos: plataformas, fallback, timeout, CLI)
 ```
 
 ## See also
