@@ -1,28 +1,44 @@
 {
   "name": "daledale",
-  "version": "1.0.0",
-  "description": "Dale dale dale dale pqp",
-  "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
+  "version": "2.0.0",
+  "description": "Dale dale dale dale PQP! — toca aquele áudio no terminal (Linux, macOS e Windows), zero dependências",
+  "keywords": [
+    "daledale",
+    "dale",
+    "audio",
+    "cli",
+    "fun",
+    "meme"
+  ],
+  "license": "MIT",
+  "author": "Ana Luiza Portello Bastos <hello@anabastos.me> (https://anabastos.me)",
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/anabastos/daledale.git"
+    "url": "git+https://github.com/anabastos/daledale.git"
   },
-  "keywords": [
-    "daledale"
-  ],
-  "author": "AnaBastos",
-  "license": "MIT",
-  "bin": {
-    "daledale": "./index.js"
-  },
+  "homepage": "https://github.com/anabastos/daledale#readme",
   "bugs": {
     "url": "https://github.com/anabastos/daledale/issues"
   },
-  "homepage": "https://github.com/anabastos/daledale#readme",
-  "dependencies": {
-    "ramda": "^0.26.1"
+  "main": "./index.js",
+  "bin": {
+    "daledale": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "forWindows.vbs",
+    "daledale.mp3",
+    "daledale.ogg",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test test/",
+    "prepublishOnly": "npm test"
   }
 }
