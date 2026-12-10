@@ -11,7 +11,7 @@
 
 > Dale dale dale dale PQP!
 
-CLI minúscula que toca o áudio do "dale dale" — e nada mais. **Zero dependências.**
+CLI minúscula que toca o áudio do "dale dale" — e nada mais. **Uma dependência só: [Ramda](https://ramdajs.com)** — desnecessária, e está aí porque eu quero (desde [bd3163e](https://github.com/anabastos/daledale/commit/bd3163e), 2019).
 
 ## Instalando
 

@@ -1,7 +1,7 @@
 {
   "name": "daledale",
-  "version": "2.1.2",
-  "description": "Dale dale dale dale PQP! — toca aquele áudio no terminal (Linux, macOS e Windows), zero dependências",
+  "version": "2.2.0",
+  "description": "Dale dale dale dale PQP! — toca aquele áudio no terminal (Linux, macOS, Windows e WSL), feito com Ramda",
   "keywords": [
     "daledale",
     "dale",
@@ -41,5 +41,8 @@
     "start": "node index.js",
     "test": "node --test test/play.test.js",
     "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "ramda": "^0.32.0"
   }
 }
