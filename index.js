@@ -10,7 +10,8 @@
  * plataforma: o primeiro player que existir e conseguir tocar ganha.
  */
 
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const pkg = require('./package.json');
 
@@ -37,16 +38,59 @@ function windowsMediaPlayerScript(file) {
   ].join(' ');
 }
 
+/** WSL: Linux rodando dentro do Windows. */
+function isWSL() {
+  if (process.platform !== 'linux') return false;
+  if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP) return true;
+  try {
+    return /microsoft/i.test(fs.readFileSync('/proc/version', 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/** Caminho Linux -> caminho Windows (\\wsl.localhost\...), via wslpath. */
+function toWindowsPath(file) {
+  try {
+    return execFileSync('wslpath', ['-w', file], { encoding: 'utf8' }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * No WSL dá pra tocar pelo próprio Windows. O mp3 é copiado pro %TEMP%
+ * antes, porque o MediaPlayer do WPF nem sempre abre caminho \\wsl.localhost.
+ */
+function wslCommands(mp3) {
+  const winPath = toWindowsPath(mp3);
+  if (!winPath) return [];
+  const src = winPath.replace(/'/g, "''");
+  const script = [
+    `$src = '${src}';`,
+    "$dst = Join-Path $env:TEMP 'daledale.mp3';",
+    'Copy-Item -LiteralPath $src -Destination $dst -Force;',
+    windowsMediaPlayerScript('__DST__').replace("[uri]'__DST__'", '[uri]$dst'),
+  ].join(' ');
+  const flags = ['-NoProfile', '-NonInteractive', '-Command', script];
+  return [
+    { command: 'powershell.exe', args: flags },
+    { command: '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe', args: flags },
+  ];
+}
+
 /**
  * Players candidatos por plataforma, na ordem em que serão tentados.
  *
  * @param {NodeJS.Platform|string} [platform]
  * @param {string} [base] caminho do áudio sem extensão
+ * @param {{wsl?: boolean}} [env] `wsl: true` acrescenta o fallback pelo Windows
  * @returns {{command: string, args: string[]}[]}
  */
-function commandsFor(platform = process.platform, base = SOUND) {
+function commandsFor(platform = process.platform, base = SOUND, env = {}) {
   const ogg = `${base}.ogg`;
   const mp3 = `${base}.mp3`;
+  const wav = `${base}.wav`;
 
   switch (platform) {
     case 'darwin':
@@ -76,6 +120,9 @@ function commandsFor(platform = process.platform, base = SOUND) {
         { command: 'mplayer', args: ['-really-quiet', ogg] },
         { command: 'mpg123', args: ['-q', mp3] },
         { command: 'gst-play-1.0', args: ['--quiet', ogg] },
+        // alsa-utils vem em quase todo Linux com som, mesmo sem PulseAudio
+        { command: 'aplay', args: ['-q', wav] },
+        ...(env.wsl ? wslCommands(mp3) : []),
       ];
 
     default:
@@ -118,7 +165,6 @@ function runOnce(candidate, runner, timeoutMs) {
         }
         finish(reject, new Error(`${candidate.command} passou de ${timeoutMs}ms`));
       }, timeoutMs);
-      if (typeof timer.unref === 'function') timer.unref();
     }
 
     child.once('error', (error) => finish(reject, error));
@@ -155,7 +201,7 @@ async function play(options = {}) {
         command: override.split(/\s+/)[0],
         args: [...override.split(/\s+/).slice(1), `${SOUND}.ogg`],
       }]
-    : commandsFor(platform);
+    : commandsFor(platform, SOUND, { wsl: platform === 'linux' && isWSL() });
 
   if (candidates.length === 0) {
     throw new Error(`daledale: plataforma não suportada (${platform})`);
@@ -171,13 +217,81 @@ async function play(options = {}) {
     }
   }
 
-  const detail = errors.map((error) => error.message).join('; ');
+  if (errors.every((error) => error.code === 'ENOENT')) {
+    const error = new Error('daledale: nenhum player de áudio instalado');
+    error.code = 'DALEDALE_NO_PLAYER';
+    throw error;
+  }
+
+  // ENOENT só diz "não instalado"; mostra o que de fato falhou
+  const detail = errors
+    .filter((error) => error.code !== 'ENOENT')
+    .map((error) => error.message)
+    .join('; ');
   throw new Error(`daledale: nenhum player conseguiu tocar o áudio (${detail})`);
+}
+
+/**
+ * Gerenciadores de pacote conhecidos e os passos pra instalar o mpg123.
+ * Atualiza o índice antes: WSL e containers novos vêm com ele vazio.
+ */
+const INSTALLERS = [
+  ['apt-get', [['apt-get', 'update', '-qq'], ['apt-get', 'install', '-y', '-qq', 'mpg123']]],
+  ['dnf', [['dnf', 'install', '-y', 'mpg123']]],
+  ['pacman', [['pacman', '-Sy', '--noconfirm', 'mpg123']]],
+  ['zypper', [['zypper', '--non-interactive', 'install', 'mpg123']]],
+  ['apk', [['apk', 'add', '--update', 'mpg123']]],
+  ['xbps-install', [['xbps-install', '-Sy', 'mpg123']]],
+  ['yum', [['yum', 'install', '-y', 'mpg123']]],
+  ['eopkg', [['eopkg', 'install', '-y', 'mpg123']]],
+  ['brew', [['brew', 'install', 'mpg123']]],
+];
+
+function hasCommand(name) {
+  return spawnSync('sh', ['-c', `command -v ${name}`], { stdio: 'ignore' }).status === 0;
+}
+
+/** Passos pra instalar um player nesta máquina, ou null. */
+function installSteps() {
+  const root = typeof process.getuid === 'function' && process.getuid() === 0;
+  for (const [manager, steps] of INSTALLERS) {
+    if (!hasCommand(manager)) continue;
+    const sudo = manager !== 'brew' && !root;
+    if (sudo && !hasCommand('sudo')) return null;
+    return steps.map((step) => (sudo ? ['sudo', ...step] : step));
+  }
+  return null;
+}
+
+/** Sem player: instala o mpg123 e tenta de novo. */
+async function offerInstall() {
+  const steps = installSteps();
+  const hint = steps ? steps.map((step) => step.join(' ')).join(' && ') : 'sudo apt install mpg123';
+
+  // sudo precisa de terminal pra pedir senha; como root instala de qualquer jeito
+  const canPrompt = process.stdin.isTTY || (steps && steps[0][0] !== 'sudo');
+  if (!steps || !canPrompt) {
+    throw new Error(
+      `daledale: não achei nenhum player de áudio nesta máquina.\n` +
+        `Instale um (ex.: ${hint}) ou aponte um com DALEDALE_PLAYER="..."`
+    );
+  }
+
+  console.error(`daledale: nenhum player de áudio aqui, instalando o mpg123 (${hint})...`);
+
+  for (const step of steps) {
+    const result = spawnSync(step[0], step.slice(1), { stdio: 'inherit' });
+    if (result.status !== 0) {
+      throw new Error(`daledale: a instalação falhou. Tente na mão: ${hint}`);
+    }
+  }
+  return play();
 }
 
 module.exports = play;
 module.exports.play = play;
 module.exports.commandsFor = commandsFor;
+module.exports.isWSL = isWSL;
 module.exports.version = pkg.version;
 
 const HELP = `
@@ -205,6 +319,16 @@ function parseArgs(argv) {
   };
 }
 
+/** "VAMO DALE!" com cada letra de uma cor (só em terminal, respeita NO_COLOR). */
+function rainbow(text, stream = process.stdout) {
+  if (!stream.isTTY || process.env.NO_COLOR) return text;
+  const colors = [31, 33, 32, 36, 34, 35, 91, 93, 92, 96, 94, 95];
+  let i = 0;
+  return [...text]
+    .map((ch) => (ch === ' ' ? ch : `\x1b[1;${colors[i++ % colors.length]}m${ch}`))
+    .join('') + '\x1b[0m';
+}
+
 function main(argv) {
   const options = parseArgs(argv);
 
@@ -227,7 +351,12 @@ function main(argv) {
   }
 
   // só passa `silent` quando a flag veio; senão deixa o env decidir
-  return play(options.silent ? { silent: true } : {}).then(() => console.log('VAMO DALE!'));
+  return play(options.silent ? { silent: true } : {})
+    .catch((error) => {
+      if (error.code === 'DALEDALE_NO_PLAYER') return offerInstall();
+      throw error;
+    })
+    .then(() => console.log(rainbow('VAMO DALE!')));
 }
 
 if (require.main === module) {

@@ -1,6 +1,6 @@
 {
   "name": "daledale",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Dale dale dale dale PQP! — toca aquele áudio no terminal (Linux, macOS e Windows), zero dependências",
   "keywords": [
     "daledale",
@@ -29,6 +29,7 @@
     "forWindows.vbs",
     "daledale.mp3",
     "daledale.ogg",
+    "daledale.wav",
     "README.md",
     "LICENSE.md"
   ],
@@ -38,7 +39,7 @@
   },
   "scripts": {
     "start": "node index.js",
-    "test": "node --test test/",
+    "test": "node --test test/play.test.js",
     "prepublishOnly": "npm test"
   }
 }

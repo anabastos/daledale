@@ -57,12 +57,13 @@ await daledale();
 Cada plataforma tem vários caminhos: o primeiro player que existir e conseguir tocar ganha.
 Se um falhar, o próximo é tentado — e player travado é morto por timeout (120s), pra nunca travar o terminal.
 
-- **Linux** — `paplay` → `pw-play` → `ffplay` → `mpv` → `cvlc` → `mplayer` → `mpg123` → `gst-play-1.0`
+- **Linux** — `paplay` → `pw-play` → `ffplay` → `mpv` → `cvlc` → `mplayer` → `mpg123` → `gst-play-1.0` → `aplay`
+- **WSL** — os players do Linux e, se nenhum existir, o próprio Windows via `powershell.exe` (zero instalação)
 - **macOS** — `afplay` (sempre presente)
 - **Windows** — PowerShell + WPF `MediaPlayer` (funciona sem o Windows Media Player) → `pwsh` → `wscript` + VBS/COM → `cmd /c start` (player padrão)
-- **Outros** (FreeBSD, Alpine, WSL sem PulseAudio) — `ffplay` → `mpv` → `afplay`
+- **Outros** (FreeBSD, OpenBSD…) — `ffplay` → `mpv` → `afplay`
 
-Nenhum player no Linux? `sudo apt install pulseaudio-utils` (paplay) ou `sudo apt install ffmpeg` (ffplay).
+Nenhum player no Linux? O daledale instala o `mpg123` sozinho (apt, dnf, yum, pacman, zypper, apk, xbps, eopkg ou brew) e já toca em seguida — no máximo o `sudo` pede sua senha.
 
 ### Variáveis
 
@@ -78,7 +79,7 @@ Nenhum player no Linux? `sudo apt install pulseaudio-utils` (paplay) ou `sudo ap
   - `runner` — troca o `spawn` (testes)
   - `silent` — não toca nada
   - `timeout` — ms por tentativa (default: 120000, `0` desliga)
-- `daledale.commandsFor(platform, base?)` — lista os players candidatos
+- `daledale.commandsFor(platform, base?, { wsl? })` — lista os players candidatos
 - `daledale.version` — versão do pacote
 
 ## Testando

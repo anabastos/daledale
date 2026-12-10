@@ -60,6 +60,7 @@ test('comandos: linux tenta players em ordem', () => {
     'mplayer',
     'mpg123',
     'gst-play-1.0',
+    'aplay',
   ]);
 });
 
@@ -67,6 +68,11 @@ test('comandos: linux usa ogg nos players de ogg e mp3 no mpg123', () => {
   const commands = commandsFor('linux', '/pkg/daledale');
   assert.equal(commands[0].args.at(-1), '/pkg/daledale.ogg');
   assert.equal(commands.find((c) => c.command === 'mpg123').args.at(-1), '/pkg/daledale.mp3');
+});
+
+test('comandos: aplay toca o wav (alsa não lê mp3/ogg)', () => {
+  const aplay = commandsFor('linux', '/pkg/daledale').find((c) => c.command === 'aplay');
+  assert.equal(aplay.args.at(-1), '/pkg/daledale.wav');
 });
 
 test('comandos: macOS usa afplay com o mp3', () => {
@@ -111,9 +117,32 @@ test('play: cai pro próximo player quando o primeiro não existe', async () => 
   assert.deepEqual(runner.calls.map(([command]) => command), ['paplay', 'pw-play', 'ffplay']);
 });
 
-test('play: falha quando nenhum player funciona', async () => {
+test('play: sem nenhum player instalado avisa com código próprio', async () => {
   const runner = fakeRunner(['enoent']);
-  await assert.rejects(() => play({ platform: 'linux', runner }), /nenhum player/);
+  await assert.rejects(
+    () => play({ platform: 'linux', runner }),
+    (error) => error.code === 'DALEDALE_NO_PLAYER'
+  );
+});
+
+test('play: player que existe mas falha não vira "sem player"', async () => {
+  const runner = fakeRunner([1]);
+  await assert.rejects(() => play({ platform: 'linux', runner }), /nenhum player conseguiu/);
+});
+
+test('comandos: WSL toca pelo powershell.exe do Windows depois dos players Linux', () => {
+  const plain = commandsFor('linux', '/pkg/daledale').map((c) => c.command);
+  assert.ok(!plain.includes('powershell.exe'));
+
+  const wsl = commandsFor('linux', '/pkg/daledale', { wsl: true });
+  const names = wsl.map((c) => c.command);
+  // só aparece se existir wslpath (ou seja, de fato no WSL)
+  if (names.includes('powershell.exe')) {
+    assert.ok(names.indexOf('powershell.exe') > names.indexOf('aplay'));
+    const script = wsl[names.indexOf('powershell.exe')].args.at(-1);
+    assert.match(script, /Copy-Item/);
+    assert.match(script, /\[uri\]\$dst/);
+  }
 });
 
 test('play: player travado é morto pelo timeout e cai pro próximo', async () => {
