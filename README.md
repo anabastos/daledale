@@ -79,7 +79,7 @@ Nenhum player no Linux? O daledale instala o `mpg123` sozinho (apt, dnf, yum, pa
   - `runner` — troca o `spawn` (testes)
   - `silent` — não toca nada
   - `timeout` — ms por tentativa (default: 120000, `0` desliga)
-- `daledale.commandsFor(platform, base?, { wsl? })` — lista os players candidatos
+- `daledale.commandsFor(platform, base?, { windowsPath? })` — lista os players candidatos
 - `daledale.version` — versão do pacote
 
 ## Testando

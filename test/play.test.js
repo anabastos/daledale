@@ -134,15 +134,15 @@ test('comandos: WSL toca pelo powershell.exe do Windows depois dos players Linux
   const plain = commandsFor('linux', '/pkg/daledale').map((c) => c.command);
   assert.ok(!plain.includes('powershell.exe'));
 
-  const wsl = commandsFor('linux', '/pkg/daledale', { wsl: true });
+  const wsl = commandsFor('linux', '/pkg/daledale', {
+    windowsPath: "\\\\wsl.localhost\\Ubuntu\\it's\\daledale.mp3",
+  });
   const names = wsl.map((c) => c.command);
-  // só aparece se existir wslpath (ou seja, de fato no WSL)
-  if (names.includes('powershell.exe')) {
-    assert.ok(names.indexOf('powershell.exe') > names.indexOf('aplay'));
-    const script = wsl[names.indexOf('powershell.exe')].args.at(-1);
-    assert.match(script, /Copy-Item/);
-    assert.match(script, /\[uri\]\$dst/);
-  }
+  assert.ok(names.indexOf('powershell.exe') > names.indexOf('aplay'));
+  const script = wsl[names.indexOf('powershell.exe')].args.at(-1);
+  assert.match(script, /Copy-Item/);
+  assert.match(script, /\[uri\]\$dst/);
+  assert.match(script, /it''s/);
 });
 
 test('play: player travado é morto pelo timeout e cai pro próximo', async () => {

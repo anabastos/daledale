@@ -26,6 +26,7 @@
   },
   "files": [
     "index.js",
+    "lib/",
     "forWindows.vbs",
     "daledale.mp3",
     "daledale.ogg",
